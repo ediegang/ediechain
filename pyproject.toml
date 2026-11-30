@@ -3,7 +3,7 @@ name = "ediechain"
 version = "0.0.1"
 description = "A task graph for research pipelines: a task is a function, an artifact is addressed by the arguments that produced it."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 authors = [{ name = "Artyom Voronin", email = "artyom.voronin@firma.seznam.cz" }]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -22,7 +22,7 @@ all = ["ediechain[accelerate,backends]"]
 dev = [
     "pytest",
     "ruff",
-    "ty>=0.0.84",
+    "ty>=0.0.114",
 ]
 
 backends = [
@@ -62,7 +62,7 @@ allowed-unresolved-imports = [
 line-length = 120
 indent-width = 4
 preview = true
-target-version = "py313"
+target-version = "py314"
 
 [tool.ruff.format]
 indent-style = "space"

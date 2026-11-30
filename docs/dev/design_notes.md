@@ -28,6 +28,7 @@ left to do. `§` points at `docs/dev/taskchain_evaluation.md`.
 | 19 | A node commits as one directory, renamed into place.       | Artifact and sidecar land together or not at all.          |
 | 20 | A handler opts into the return type with `typed`.          | A self-describing format must not pay for JSON's gap.      |
 | 21 | JSON is msgspec, typed by the return annotation.           | The file stays plain; the signature puts the types back.   |
+| 22 | `Transparent[T]` and `Ignore[T]` mark one parameter.       | A subclass adds a transparent parameter alone.             |
 
 ## The pieces
 
@@ -77,9 +78,34 @@ left to do. `§` points at `docs/dev/taskchain_evaluation.md`.
   registration on a base covers a hierarchy and picks up what a subclass adds. This is the
   replacement for inheriting `AutoSlugname`, moved from a base class to one registration.
 
+### Annotations (`core/annotations.py`)
+
+- `type Transparent[T] = Annotated[T, _TransparentMarker]`, the same for `Ignore`. A type checker
+  sees `T`: `Transparent[In[int]]` is `int | Node[int]`, and `resolve` returns `int`.
+- The annotation is the only way to mark a parameter. `@task(ignore=, transparent=)` and
+  `by_init_params(exclude=, transparent=)` are gone: one way, so no conflicts between two sources.
+- `policies(fn)` returns `(transparent, ignore)` for one function. `@task` writes them into
+  `TaskDef`, so the key code is unchanged and the old keys survive.
+- `by_init_params()` reads each `__init__` on the MRO walk. The first class that declares a
+  parameter decides its policy and its default, the same rule `seen` already applied to defaults.
+- The alias is found by identity on `get_origin`. A parameterised PEP 695 alias is not `Annotated`
+  to `get_origin`, so the markers are never read at run time.
+- Only the outermost annotation counts. `Transparent[int] | None`, `list[Transparent[int]]` and
+  `type Seed = Transparent[int]` are ordinary parameters: the safe side, a recompute.
+- Python 3.14 only. `annotationlib`'s `FORWARDREF` format turns a name that does not resolve into a
+  `ForwardRef`, so one unknown name costs only its own parameter.
+- Refused, each with a `TypeError`:
+  - `Transparent` without a default.
+  - `Transparent[Ignore[T]]` and `Ignore[Transparent[T]]`.
+  - A node in an ignored argument.
+- A constructor's errors surface at the first conversion: `by_init_params()` does not know its
+  classes before that.
+- A class you cannot annotate (a third-party one) needs its own converter. `by_init_params()` has
+  no name-based options any more.
+
 ### `@task` (`core/task.py`)
 
-- `@task` and `@task(name=, version=, ignore=, transparent=)`. Returns a `Task[**P, R]`, a frozen
+- `@task` and `@task(name=, version=, store=, collective=)`. Returns a `Task[**P, R]`, a frozen
   callable whose `__call__` binds and returns `Node[R]`. `.fn` is the original function, for
   calling a task body directly in a unit test.
 - Typing option B'. `In[T] = T | Node[T]` annotates a parameter; `resolve(x)` narrows it back to
@@ -354,6 +380,12 @@ Each of these has been hit at least once.
 
 - **`dataclasses.replace`, not manual construction.** `Chain` is built in four places; `on()`
   dropped `forced` twice.
+- **`ty` 0.0.84 returned `Unknown` for `resolve(In[int])`.** It could not split a union argument
+  over `T | Node[T]`. Fixed by 0.0.114; `tests/test_annotations.py` pins it with `assert_type`.
+- **`inspect.signature` evaluates lazy annotations on 3.14.** One unknown name raises `NameError`
+  unless it is called with `annotation_format=Format.FORWARDREF`.
+- **`exec` inherits `from __future__ import annotations`** from the calling file. A test of lazy
+  annotations needs `compile(..., dont_inherit=True)`, or it tests strings again.
 - **`get_type_hints` resolves against the function's module only.** A task whose return type is
   defined inside a test function raises `NameError` from `<string>:1`.
 - **A test that registers a type pollutes the next one.** `conftest.py` snapshots and restores the

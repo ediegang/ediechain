@@ -22,7 +22,7 @@ from pathlib import Path
 from accelerate import Accelerator
 from accelerate.utils import gather_object
 
-from ediechain import In, Node, Runner, chain, resolve, task
+from ediechain import Ignore, In, Node, Runner, chain, resolve, task
 from ediechain.coordinators.accelerate import AccelerateCoordination
 
 DATA_ROOT = Path(__file__).parent / ".artifacts"
@@ -34,8 +34,8 @@ def raw_rows(rows: int = 2000, seed: int = 0) -> list[float]:
     return [generator.gauss(0, 1) for _ in range(rows)]
 
 
-@task(collective=True, ignore={"accelerator"})
-def embedded(values: In[list[float]], accelerator: Accelerator, scale: float = 1.0) -> list[float]:
+@task(collective=True)
+def embedded(values: In[list[float]], accelerator: Ignore[Accelerator], scale: float = 1.0) -> list[float]:
     """Each rank transforms a contiguous shard, then the gather puts the shards back in rank order.
 
     The body must leave every rank holding the same value. A rank that kept only its own shard

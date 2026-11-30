@@ -14,8 +14,22 @@ and never by a run id.
 - **Keys, not run ids.** A key covers the task name, its `version=` and every argument, with a
   node argument replaced by its own key. Two experiments that share a prefix share its artifacts.
 - **The runner pulls.** A node already in the store is loaded and nothing above it runs.
-- **Per-parameter opt-outs.** `transparent` keeps a parameter out of the key while it holds its
-  default; `ignore` keeps it out entirely, for a logger or a client.
+- **Per-parameter opt-outs.** `Transparent[T]` keeps a parameter out of the key while it holds
+  its default; `Ignore[T]` keeps it out entirely, for a logger or a client. Both work on a task and
+  on a class converted by `by_init_params()`.
+
+  ```python
+  @task
+  def train(
+      dataset: In[Dataset],
+      epochs: int = 10,
+      dropout: Transparent[float] = 0.0,
+      logger: Ignore[Logger | None] = None,
+  ) -> Model: ...
+  ```
+
+  A transparent parameter is safe to add only when its default reproduces the old behaviour. A
+  later change to that default reuses the old artifacts, so it needs a `version=` bump.
 - **`force` cascades.** A forced node keeps its key and changes its content, so everything below
   it is recomputed too.
 - **Storage is a small table.** JSON for plain data, parquet for polars, npy for numpy,
@@ -37,7 +51,7 @@ uv add "ediechain[accelerate]"   # + several ranks, one store
 uv add "ediechain[all]"          # everything
 ```
 
-Python 3.13 or newer.
+Python 3.14 or newer.
 
 ## Start here
 

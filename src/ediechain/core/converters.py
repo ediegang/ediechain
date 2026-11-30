@@ -1,31 +1,28 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import PurePath
 from typing import Any
 
+from ediechain.core.annotations import policies
 from ediechain.core.encode import EncodeError, encode
 from ediechain.core.registry import register
 
 
-def by_init_params(
-    *, exclude: Iterable[str] = frozenset(), transparent: Iterable[str] = frozenset(), skip_private: bool = True
-) -> Callable[[Any], dict[str, Any]]:
-    exclude = frozenset(exclude)
-    transparent = frozenset(transparent)
-
+def by_init_params(*, skip_private: bool = True) -> Callable[[Any], dict[str, Any]]:
     def convert(obj: Any) -> dict[str, Any]:
         params: dict[str, Any] = {}
         seen: set[str] = set()
         for _class in type(obj).__mro__:
             if _class is object:
                 continue
+            transparent, ignore = policies(_class.__init__)
             for name, param in inspect.signature(_class.__init__).parameters.items():
                 if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD) or name in seen:
                     continue
                 seen.add(name)
-                if name in ("self", *exclude) or (skip_private and name.startswith("_")):
+                if name == "self" or name in ignore or (skip_private and name.startswith("_")):
                     continue
                 value = getattr(obj, name)
                 if name in transparent and _holds_default(value, param.default):

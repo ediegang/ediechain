@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, get_type_hints, overload
 
+from ediechain.core.annotations import policies
 from ediechain.core.node import Node
 from ediechain.core.storage import Handler, handler_for
 
@@ -26,8 +27,6 @@ def task[**P, R](
     *,
     name: str | None = None,
     version: int | None = None,
-    ignore: Iterable[str] = (),
-    transparent: Iterable[str] = (),
     store: Handler | None = None,
     collective: bool = False,
 ) -> Callable[[Callable[P, R]], Task[P, R]]: ...
@@ -39,8 +38,6 @@ def task(
     *,
     name: str | None = None,
     version: int | None = None,
-    ignore: Iterable[str] = (),
-    transparent: Iterable[str] = (),
     store: Handler | None = None,
     collective: bool = False,
 ) -> Any:
@@ -60,6 +57,7 @@ def task(
         if store is None:
             handler_for(return_hint)
 
+        transparent, ignore = policies(fn)
         return Task(
             definition=TaskDef(
                 fn=fn,
@@ -67,11 +65,11 @@ def task(
                 returns=return_hint,
                 name=name or fn.__name__,
                 version=version,
-                ignore=frozenset(ignore),
-                transparent=frozenset(transparent),
+                ignore=ignore,
+                transparent=transparent,
                 store=store,
                 collective=collective,
-                ),
+            ),
             fn=fn,
         )
     return decorate(fn) if fn is not None else decorate

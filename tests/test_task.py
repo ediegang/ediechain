@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from ediechain.core.annotations import Ignore, Transparent
 from ediechain.core.node import Node
 from ediechain.core.task import In, resolve, task
 
@@ -105,15 +106,15 @@ class TestForwarding:
         assert one("a.csv").key != two("a.csv").key
 
     def test_an_ignored_parameter_never_reaches_the_key(self):
-        @task(ignore={"verbose"})
-        def clean(raw: In[str], verbose: bool = False) -> str:
+        @task
+        def clean(raw: In[str], verbose: Ignore[bool] = False) -> str:
             raise NotImplementedError
 
         assert clean("a.csv").key == clean("a.csv", verbose=True).key
 
     def test_a_transparent_parameter_drops_out_at_its_default(self):
-        @task(transparent={"seed"})
-        def with_seed(raw: In[str], seed: int = 0) -> str:
+        @task
+        def with_seed(raw: In[str], seed: Transparent[int] = 0) -> str:
             raise NotImplementedError
 
         @task(name="with_seed")
@@ -122,13 +123,6 @@ class TestForwarding:
 
         assert with_seed("a.csv").key == without_seed("a.csv").key
         assert with_seed("a.csv").key != with_seed("a.csv", seed=7).key
-
-    def test_an_unknown_marked_parameter_is_rejected_at_decoration_time(self):
-        with pytest.raises(ValueError):
-
-            @task(ignore={"typo"})
-            def clean(raw: In[str]) -> str:
-                raise NotImplementedError
 
     def test_var_args_are_rejected_at_decoration_time(self):
         with pytest.raises(TypeError):

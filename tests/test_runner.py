@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 import pytest
 
+from ediechain.core.annotations import Ignore
 from ediechain.core.chain import Chain
 from ediechain.core.runner import Runner, SingleProcessCoordination
 from ediechain.core.storage import IN_MEMORY, Store
@@ -413,8 +414,8 @@ class TestKeyMaterial:
 
 
 def test_an_ignored_parameter_stays_out_of_the_sidecar(store: Store):
-    @task(ignore={"verbose"})
-    def quiet(seed: int, verbose: bool = False) -> list[int]:
+    @task
+    def quiet(seed: int, verbose: Ignore[bool] = False) -> list[int]:
         return [seed]
 
     node = quiet(seed=1, verbose=True)

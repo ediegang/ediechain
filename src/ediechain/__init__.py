@@ -1,3 +1,4 @@
+from ediechain.core.annotations import Ignore, Transparent
 from ediechain.core.chain import AmbiguousTask, Chain, DuplicateTaskName, NoRunner, chain
 from ediechain.core.converters import by_init_params
 from ediechain.core.node import Node
@@ -24,6 +25,7 @@ __all__ = [
     "Chain",
     "Coordination",
     "DuplicateTaskName",
+    "Ignore",
     "In",
     "NoHandler",
     "NoRunner",
@@ -33,6 +35,7 @@ __all__ = [
     "Store",
     "Task",
     "TaskDef",
+    "Transparent",
     "Handler",
     "TypeHandler",
     "TypedHandler",

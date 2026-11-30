@@ -1,8 +1,12 @@
+from typing import TYPE_CHECKING
+
 import torch
-from accelerate import Accelerator
 from accelerate.utils import reduce
 
 from ediechain.core.runner import Coordination
+
+if TYPE_CHECKING:
+    from accelerate import Accelerator
 
 
 class AccelerateCoordination(Coordination):

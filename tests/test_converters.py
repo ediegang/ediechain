@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from ediechain.core.annotations import Ignore, Transparent
 from ediechain.core.converters import by_init_params
 from ediechain.core.encode import EncodeError, encode
 from ediechain.core.registry import register
@@ -78,23 +79,14 @@ class TestParameters:
 
 
 class TestExclusions:
-    def test_an_excluded_parameter_never_reaches_the_key(self):
+    def test_an_ignored_parameter_never_reaches_the_key(self):
         class Model:
-            def __init__(self, lr: float, verbose: bool = False) -> None:
+            def __init__(self, lr: float, verbose: Ignore[bool] = False) -> None:
                 self.lr, self.verbose = lr, verbose
 
-        register(Model)(by_init_params(exclude={"verbose"}))
+        register(Model)(by_init_params())
 
         assert encode(Model(1e-3, verbose=True)) == encode(Model(1e-3, verbose=False))
-
-    def test_exclude_takes_any_iterable(self):
-        class Model:
-            def __init__(self, lr: float, verbose: bool = False, cache_dir: str = "cache") -> None:
-                self.lr, self.verbose, self.cache_dir = lr, verbose, cache_dir
-
-        register(Model)(by_init_params(exclude=["verbose", "cache_dir"]))
-
-        assert encode(Model(1e-3, verbose=True, cache_dir="other")) == encode(Model(1e-3))
 
     def test_private_parameters_are_skipped_by_default(self):
         class Model:
@@ -116,7 +108,7 @@ class TestExclusions:
 
 
 class TestTransparent:
-    """`transparent` keeps a parameter out of the key while it holds its default.
+    """`Transparent[T]` keeps a parameter out of the key while it holds its default.
 
     This replaces adding a new option through `**kwargs` under `AutoSlugname`: old keys survive,
     an explicit default keys the same as an omitted one, and a misspelled name is a `TypeError`.
@@ -124,10 +116,10 @@ class TestTransparent:
 
     def test_a_transparent_parameter_at_its_default_stays_out_of_the_key(self):
         class Model:
-            def __init__(self, lr: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, temperature: Transparent[float] = 1.0) -> None:
                 self.lr, self.temperature = lr, temperature
 
-        convert = by_init_params(transparent=["temperature"])
+        convert = by_init_params()
 
         assert convert(Model(1e-3)) == {"lr": 1e-3}
 
@@ -139,19 +131,19 @@ class TestTransparent:
                 self.lr = lr
 
         class After:
-            def __init__(self, lr: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, temperature: Transparent[float] = 1.0) -> None:
                 self.lr, self.temperature = lr, temperature
 
-        convert = by_init_params(transparent=["temperature"])
+        convert = by_init_params()
 
         assert convert(After(1e-3)) == convert(Before(1e-3))
 
     def test_a_transparent_parameter_off_its_default_enters_the_key(self):
         class Model:
-            def __init__(self, lr: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, temperature: Transparent[float] = 1.0) -> None:
                 self.lr, self.temperature = lr, temperature
 
-        register(Model)(by_init_params(transparent=["temperature"]))
+        register(Model)(by_init_params())
 
         assert encode(Model(1e-3, temperature=0.5)) != encode(Model(1e-3))
 
@@ -159,10 +151,10 @@ class TestTransparent:
         """`**kwargs` under `AutoSlugname` failed this: `{}` and `{"temperature": 1.0}` differ."""
 
         class Model:
-            def __init__(self, lr: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, temperature: Transparent[float] = 1.0) -> None:
                 self.lr, self.temperature = lr, temperature
 
-        register(Model)(by_init_params(transparent=["temperature"]))
+        register(Model)(by_init_params())
 
         assert encode(Model(1e-3, temperature=1.0)) == encode(Model(1e-3))
 
@@ -171,43 +163,34 @@ class TestTransparent:
             def __init__(self, lr: float, seed: int = 0) -> None:
                 self.lr, self.seed = lr, seed
 
-        convert = by_init_params(transparent=["temperature"])
+        convert = by_init_params()
 
         assert convert(Model(1e-3)) == {"lr": 1e-3, "seed": 0}
-
-    def test_a_parameter_without_a_default_always_enters_the_key(self):
-        class Model:
-            def __init__(self, lr: float) -> None:
-                self.lr = lr
-
-        convert = by_init_params(transparent=["lr"])
-
-        assert convert(Model(1e-3)) == {"lr": 1e-3}
 
     def test_defaults_are_compared_by_encoding_not_by_equality(self):
         """`array == None` is elementwise, and its truth value raises."""
         np = pytest.importorskip("numpy")
 
         class Model:
-            def __init__(self, weights: np.ndarray | None = None) -> None:
+            def __init__(self, weights: Transparent[Any] = None) -> None:
                 self.weights = weights
 
-        convert = by_init_params(transparent=["weights"])
+        convert = by_init_params()
 
         assert convert(Model()) == {}
         assert "weights" in convert(Model(np.array([1, 2])))
 
     def test_transparent_holds_down_the_hierarchy(self):
         class Base:
-            def __init__(self, lr: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, temperature: Transparent[float] = 1.0) -> None:
                 self.lr, self.temperature = lr, temperature
 
         class Ridge(Base):
-            def __init__(self, lr: float, alpha: float, temperature: float = 1.0) -> None:
+            def __init__(self, lr: float, alpha: float, temperature: Transparent[float] = 1.0) -> None:
                 super().__init__(lr, temperature)
                 self.alpha = alpha
 
-        register(Base)(by_init_params(transparent=["temperature"]))
+        register(Base)(by_init_params())
 
         assert encode(Ridge(1.0, 0.1, temperature=1.0)) == encode(Ridge(1.0, 0.1))
         assert encode(Ridge(1.0, 0.1, temperature=0.5)) != encode(Ridge(1.0, 0.1))
@@ -218,14 +201,14 @@ class TestTransparent:
         """
 
         class Base:
-            def __init__(self, temperature: float = 1.0) -> None:
+            def __init__(self, temperature: Transparent[float] = 1.0) -> None:
                 self.temperature = temperature
 
         class Ridge(Base):
-            def __init__(self, temperature: float = 0.5) -> None:
+            def __init__(self, temperature: Transparent[float] = 0.5) -> None:
                 super().__init__(temperature)
 
-        convert = by_init_params(transparent=["temperature"])
+        convert = by_init_params()
 
         assert convert(Ridge()) == {}
         assert convert(Ridge(temperature=1.0)) == {"temperature": 1.0}
@@ -234,9 +217,9 @@ class TestTransparent:
         @dataclass(frozen=True, kw_only=True)
         class Model:
             lr: float
-            temperature: float = 1.0
+            temperature: Transparent[float] = 1.0
 
-        convert = by_init_params(transparent=["temperature"])
+        convert = by_init_params()
 
         assert convert(Model(lr=1e-3)) == {"lr": 1e-3}
 
@@ -247,9 +230,9 @@ class TestTransparent:
 
         @dataclass(frozen=True, kw_only=True)
         class Model:
-            labels: list[str] = field(default_factory=list)
+            labels: Transparent[list[str]] = field(default_factory=list)
 
-        convert = by_init_params(transparent=["labels"])
+        convert = by_init_params()
 
         assert convert(Model()) == {"labels": []}
 
@@ -300,15 +283,15 @@ class TestInheritance:
 
     def test_exclusions_hold_down_the_hierarchy(self):
         class Base:
-            def __init__(self, lr: float, verbose: bool = False) -> None:
+            def __init__(self, lr: float, verbose: Ignore[bool] = False) -> None:
                 self.lr, self.verbose = lr, verbose
 
         class Ridge(Base):
-            def __init__(self, lr: float, alpha: float, verbose: bool = False) -> None:
+            def __init__(self, lr: float, alpha: float, verbose: Ignore[bool] = False) -> None:
                 super().__init__(lr, verbose)
                 self.alpha = alpha
 
-        register(Base)(by_init_params(exclude={"verbose"}))
+        register(Base)(by_init_params())
 
         assert encode(Ridge(1.0, 0.1, verbose=True)) == encode(Ridge(1.0, 0.1))
 

@@ -46,6 +46,9 @@ def key_arguments(task: TaskDef, arguments: Mapping[str, Any]) -> dict[str, Any]
     keep = {}
     for name, value in arguments.items():
         if name in task.ignore:
+            # Dropping a node drops its upstream from the key: a changed upstream would reuse this artifact.
+            if next(iter_nodes(value), None) is not None:
+                raise TypeError(f"task {task.name!r}: the ignored parameter {name!r} received a node")
             continue
         # A value that holds a node is never the default, and encoding it to compare would raise.
         if name in task.transparent and next(iter_nodes(value), None) is None:

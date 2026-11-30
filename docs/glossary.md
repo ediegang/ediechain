@@ -36,12 +36,20 @@ a run, and it is type checked like any other code.
 ## Per-parameter marks
 
 **transparent** — a parameter that stays out of the key while it holds its default. Adding one to
-an existing task does not invalidate existing data; passing a non-default value does. Marked on a
-task with `@task(transparent=...)`, on a class with `by_init_params(transparent=...)`.
+an existing task does not invalidate existing data; passing a non-default value does. Marked with the
+annotation `Transparent[T]`, on a task parameter or on an `__init__` parameter read by
+`by_init_params()`. Needs a default. A node passed to it always enters the key.
+- Adding one is safe only when its default reproduces the old behaviour.
+- Changing its default later does not change the key. Old artifacts are reused with the new
+  default, so bump `version=`.
 
 **ignore** — a parameter that never reaches the key at all. For things that cannot change the
-result: a logger, a client, a verbosity flag. Marked on a task with `@task(ignore=...)`, on a
-class with `by_init_params(exclude=...)`.
+result: a logger, a client, a verbosity flag. Marked with the annotation `Ignore[T]`, like
+`Transparent[T]`. A node passed to it is refused: its upstream would be missing from the key.
+
+**policy** — `transparent` or `ignore`, as read from a parameter's annotation. Only the outermost
+annotation counts: `Transparent[int | None]` is a policy, `Transparent[int] | None` and an alias of
+`Transparent` are not. A parameter has at most one policy.
 
 ## Keys
 

@@ -16,7 +16,7 @@ with contextlib.suppress(ImportError):
 with contextlib.suppress(ImportError):
     from ediechain.encoders import polars as _polars_encoders  # noqa: F401
 
-_REGISTRY_TABLES = (registry._CONVERTERS, registry._NAMES, registry._TAGS)
+_REGISTRY_TABLES: tuple[dict[Any, Any], ...] = (registry._CONVERTERS, registry._NAMES, registry._TAGS)
 
 
 @pytest.fixture(autouse=True)

@@ -60,7 +60,7 @@ a task graph for research pipelines
 | tests                   | 2,452 lines, 121 funcs  | 2,699 lines, 446 tests    |
 | test lines per src line | 1.1                     | 3.2                       |
 | runtime dependencies    | 11 declared, 30 pulled  | 1 declared, 1 pulled      |
-| python                  | `^3.9`                  | `>=3.13`                  |
+| python                  | `^3.9`                  | `>=3.14`                  |
 
 
 <!-- end_slide -->
@@ -74,8 +74,8 @@ a task graph for research pipelines
 | `parameters = [Parameter(...)]`     | the function's own parameters          |
 | `data_class = PolarsDataFrame`      | `-> pl.DataFrame`                      |
 | `data_class = InMemoryData`         | `@task(store=IN_MEMORY)`               |
-| `ignore_persistence=True`           | `@task(ignore=["client"])`             |
-| `dont_persist_default_value=True`   | `@task(transparent=["clip_at"])`       |
+| `ignore_persistence=True`           | `client: Ignore[Client]`               |
+| `dont_persist_default_value=True`   | `clip_at: Transparent[float] = 2.0`    |
 | nothing                             | `@task(version=2)`                     |
 | `AutoSlugname` base class           | `@converted_by(by_init_params())`      |
 | `config.yaml`, `uses:`, `tasks:`    | a Python module that calls tasks       |
@@ -120,11 +120,11 @@ class DevData(ModuleTask):
 the same task
 
 ```python
-@task(ignore=["verify_data"])
+@task
 def dev_data(
     chubby: In[DevelopmentData],
     select_columns: list[str] | None = None,
-    verify_data: bool = True,
+    verify_data: Ignore[bool] = True,
 ) -> pl.DataFrame:
     data = resolve(chubby).development
     if select_columns is None:
@@ -134,8 +134,8 @@ def dev_data(
 
 - the signature **is** the parameter list
 - `-> pl.DataFrame` picks the handler
-- `ignore=` is checked against the
-  signature, so a typo raises at import
+- `Ignore[bool]` marks the parameter
+  where it is declared: no name to misspell
 - `dev_data.fn(chubby=frame)` in a unit
   test: no chain, no YAML
 
@@ -307,14 +307,14 @@ three different keys.
 
 | mark                             | ediechain                        | in the key      |
 |----------------------------------|----------------------------------|-----------------|
-| `ignore_persistence=True`        | `@task(ignore=["client"])`       | never           |
-| `dont_persist_default_value`     | `@task(transparent=["clip_at"])` | if not default  |
+| `ignore_persistence=True`        | `client: Ignore[Client]`         | never           |
+| `dont_persist_default_value`     | `clip_at: Transparent[float]`    | if not default  |
 | —                                | `@task(version=2)`               | always          |
 
 ```python
-@task(ignore=["verbose"], transparent=["clip_at"], version=2)
-def features(data: In[pl.DataFrame], clip_at: float = 2.0,
-             verbose: bool = False) -> pl.DataFrame: ...
+@task(version=2)
+def features(data: In[pl.DataFrame], clip_at: Transparent[float] = 2.0,
+             verbose: Ignore[bool] = False) -> pl.DataFrame: ...
 ```
 
 - **A changed default is a new key.** taskchain kept the old one. The safe side is the
@@ -459,16 +459,19 @@ def embeddings(data: In[pl.DataFrame]) -> np.ndarray: ...
 # Cheat sheet
 
 ```python
-from ediechain import IN_MEMORY, JSON, In, Node, Runner, chain, render, resolve, task
+from ediechain import IN_MEMORY, JSON, Ignore, In, Node, Runner, Transparent, chain, render, resolve, task
 
 @task                                   # name = function name
 @task(name="model", version=2)          # rename; bump when the body changes meaning
-@task(ignore=["client"])                # never in the key
-@task(transparent=["clip_at"])          # in the key only when not default
 @task(store=IN_MEMORY)                  # never written
 @task(collective=True)                  # every rank runs the body
 
-def step(data: In[pl.DataFrame], k: int = 3) -> pl.DataFrame:
+def step(
+    data: In[pl.DataFrame],
+    k: int = 3,
+    clip_at: Transparent[float] = 2.0,  # in the key only when not default
+    log: Ignore[Logger | None] = None,  # never in the key
+) -> pl.DataFrame:
     frame = resolve(data)               # In[T] → T inside the body
 
 @chain                                  # composes; returns a Chain, runs nothing
