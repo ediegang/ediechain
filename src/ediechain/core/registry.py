@@ -38,10 +38,10 @@ def register(cls: type, name: str | None = None) -> Callable[[Converter], Conver
     return decorator
 
 
-def converted_by[T](
-    converter: Callable[[T], Any] | str, *, name: str | None = None
-) -> Callable[[type[T]], type[T]]:
-    def decorate(cls: type[T]) -> type[T]:
+def converted_by[C: type](
+    converter: Callable[[Any], Any] | str, *, name: str | None = None
+) -> Callable[[C], C]:
+    def decorate(cls: C) -> C:
         register(cls, name=name)(getattr(cls, converter) if isinstance(converter, str) else converter)
         return cls
     return decorate
