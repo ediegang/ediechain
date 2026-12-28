@@ -123,6 +123,13 @@ def runner(store: Store) -> Runner:
 
 
 class TestPull:
+    def test_positional_only_dependency_with_keyword_only_option(self, runner: Runner):
+        @task
+        def multiply(value: In[int], /, *, factor: int) -> int:
+            return resolve(value) * factor
+
+        assert runner.value(multiply(doubled(3), factor=4)) == 24
+
     def test_a_cold_run_computes_the_whole_graph(self, runner: Runner):
         assert runner.value(doubled(summed(rows(seed=1)))) == 6
         assert CALLS == ["rows", "summed", "doubled"]

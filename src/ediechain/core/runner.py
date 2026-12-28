@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import getpass
+import inspect
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -74,7 +75,8 @@ class Runner:
             return self.store.load(node)
 
         started = datetime.now()
-        result = node.task.fn(**arguments)
+        bound = inspect.BoundArguments(node.task.signature, arguments)
+        result = node.task.fn(*bound.args, **bound.kwargs)
         ended = datetime.now()
 
         if persisted and self.coordination.should_write():
